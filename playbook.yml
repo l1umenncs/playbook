@@ -4,31 +4,33 @@
   become: true
 
   vars:
-    app_name: "Weather App v2"
-    root_dir: "/var/www/weather"
-    nginx_port: 8081
+    packages:
+      - nginx
+      - git
 
   tasks:
-    - name: Create site root directory
-      ansible.builtin.file:
-        path: "{{ root_dir }}"
-        state: directory
-        mode: "0755"
+    - name: installing packages
+      ansible.builtin.apt:
+        name: "{{ item }}"
+        state: present
+        update_cache: true
+      loop: "{{ packages }}"
+      notify: Restart web
 
-    - name: Deploy index.html from template
-      ansible.builtin.template:
-        src: templates/index.html.j2
-        dest: "{{ root_dir }}/index.html"
-        mode: "0644"
+    - name: Настройка только для staging
+      when: "'staging' in group_names"
+      block:
+        - name: Создать тестовый файл на web1
+          ansible.builtin.copy:
+            dest: /var/www/html/index.html
+            content: "Это тестовый сервер (staging)"
+          notify: Restart web
 
-    - name: Deploy Nginx configuration from template
-      ansible.builtin.template:
-        src: templates/nginx.conf.j2
-        dest: /etc/nginx/nginx.conf
-        mode: "0644"
-
-    - name: Reload Nginx configuration
+  handlers:
+    - name: Перезапуск Nginx
       ansible.builtin.service:
         name: nginx
-        state: reloaded
+        state: restarted
+        enabled: true
+      listen: Restart web
 
